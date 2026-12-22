@@ -1,0 +1,158 @@
+COMPTE RENDU - TP 2 : Mettre en oeuvre un pipeline MLOps simple
+Étudiante : AYA EL KOBBI
+Environnement : Windows, PowerShell, Python 3.14, MLflow 3.16.1
+
+=====================================================================
+1. SCHÉMA DU PIPELINE
+=====================================================================
+
+   params.yaml  (tous les réglages : test_size, random_state,
+        |         n_estimators, max_depth, seuil_f1)
+        |
+        v
+ +--------------------------------------------------------------+
+ | pipeline.py  ->  exécution PARENTE MLflow "pipeline"         |
+ |                  (expérience tp2-pipeline)                   |
+ |                                                              |
+ |  [enfant 1] preparer.py                                      |
+ |     data/transactions.csv                                    |
+ |        --> data/prepare/train.csv  (3750 lignes)             |
+ |        --> data/prepare/test.csv   (1250 lignes)             |
+ |                  |                                           |
+ |                  v                                           |
+ |  [enfant 2] entrainer.py                                     |
+ |     lit train.csv uniquement                                 |
+ |        --> models/model.pkl                                  |
+ |                  |                                           |
+ |                  v                                           |
+ |  [enfant 3] evaluer.py                                       |
+ |     lit test.csv + model.pkl                                 |
+ |        --> reports/metrics.json, reports/confusion.png       |
+ |                  |                                           |
+ |                  v                                           |
+ |  Règle de validation : F1 >= seuil_f1 (0.82) ?               |
+ |     OUI --> modèle enregistré : "fraude-tp2" (nouvelle       |
+ |             version)                                         |
+ |     NON --> tag statut=refuse, arrêt, code de sortie 1,      |
+ |             aucune version créée                             |
+ +--------------------------------------------------------------+
+        |
+        v
+   MLproject : "mlflow run ." relance tout sur n'importe quel poste
+
+=====================================================================
+2. RÉSULTATS OBTENUS
+=====================================================================
+- Préparation : 3750 lignes train / 1250 lignes test.
+- Évaluation (max_depth = 12) : F1 = 0.8636, précision = 0.8769,
+  rappel = 0.8507 (identiques au PDF).
+- Modèle accepté (0.8636 >= 0.82) et enregistré : fraude-tp2, version 1.
+- Test du garde-fou (max_depth = 2) : "modele refuse : F1 0.2013 <
+  seuil 0.82", code de sortie 1, tag statut=refuse sur l'exécution
+  parente, aucune nouvelle version enregistrée.
+- Lancement par "mlflow run . --env-manager local --experiment-name
+  tp2-pipeline" : succès, version 2 de fraude-tp2 créée.
+
+=====================================================================
+3. RÉPONSES AUX QUESTIONS
+=====================================================================
+
+1. Pourquoi l'entraînement ne doit-il jamais refaire le découpage ?
+--------------------------------------------------------------------
+Le découpage est fait une seule fois, dans l'étape de préparation, et
+ses sorties (train.csv, test.csv) sont réutilisées par les étapes
+suivantes. Si l'entraînement refaisait son propre découpage, le jeu de
+test pourrait différer de celui de l'évaluation (autre graine, autre
+paramètre, autres données). Des lignes de test pourraient alors se
+retrouver dans l'entraînement : c'est une fuite de données, qui gonfle
+artificiellement les métriques. Séparer les étapes garantit aussi que
+l'évaluation porte toujours sur les mêmes lignes, donc que les
+résultats de plusieurs exécutions sont comparables.
+
+2. Intérêt de l'exécution parente et des enfants
+--------------------------------------------------------------------
+L'exécution parente représente le pipeline complet : elle porte les
+paramètres, les métriques finales, le graphique et le statut
+(accepté / refusé). Chaque exécution enfant représente une étape
+(preparer, entrainer, evaluer), avec sa durée et son état propres.
+Cela permet de voir immédiatement quelle étape a échoué ou pris du
+temps, de retrouver l'ensemble d'une exécution en un seul endroit, et
+de comparer des pipelines entiers sans mélanger leurs étapes avec
+d'autres exécutions. Avec une seule exécution plate, tout serait
+mélangé et le diagnostic serait plus difficile.
+
+3. Comment choisir le seuil de validation dans un vrai projet ?
+--------------------------------------------------------------------
+Je ne le fixerais pas au hasard. Je partirais d'une référence : la
+performance d'un modèle simple (baseline) et celle du modèle déjà en
+production, que le nouveau modèle doit au moins égaler. Je tiendrais
+compte du coût métier : en détection de fraude, une fraude manquée coûte
+beaucoup plus cher qu'une fausse alerte, donc le seuil doit porter sur
+une métrique adaptée (rappel, coût total) et pas seulement sur le F1.
+Je tiendrais compte aussi de la variabilité : avec peu de fraudes dans
+le test, le F1 varie d'un découpage à l'autre, donc je prendrais une
+marge. Enfin, le seuil serait validé avec les équipes métier, versionné
+dans params.yaml et révisé régulièrement.
+
+4. Deux étudiants lancent le pipeline avec des params.yaml différents
+sans le versionner
+--------------------------------------------------------------------
+Ils obtiennent des modèles et des métriques différents sans pouvoir
+expliquer l'écart : on ne sait pas quel réglage a produit quel résultat,
+et personne ne peut rejouer l'expérience de l'autre. MLflow journalise
+bien les paramètres de chaque exécution, mais le fichier lui-même, qui
+est la source de vérité, n'a pas d'historique. Deux versions "officielles"
+du projet peuvent coexister, et un modèle accepté chez l'un peut être
+refusé chez l'autre (seuil différent). Il faut donc versionner
+params.yaml avec Git, comme le code, pour savoir quel commit a produit
+quel modèle.
+
+5. Quelle étape serait la plus coûteuse sur un vrai jeu de données ?
+--------------------------------------------------------------------
+L'entraînement : il demande beaucoup de calcul (temps, mémoire,
+éventuellement GPU), alors que la préparation et l'évaluation sont
+généralement plus légères. Dans mon TP, c'est déjà visible : le
+pipeline complet dure environ 30 secondes, dont l'essentiel est le
+journal et l'entraînement de la forêt aléatoire. Cela implique qu'on
+ne doit pas ré-exécuter l'entraînement quand rien n'a changé : il faut
+un mécanisme de cache qui ne relance une étape que si ses entrées
+(données, code, paramètres) ont changé. C'est ce que permettent les
+pipelines à dépendances comme DVC. Cela implique aussi de dimensionner
+les ressources de calcul et de surveiller les coûts.
+
+6. Avec stratify, le F1 passe de 0,8636 à 0,7849 : le modèle est-il
+moins bon ?
+--------------------------------------------------------------------
+Pas nécessairement. Le modèle n'a pas changé : c'est le découpage qui
+a changé, donc le jeu de test aussi. Les deux F1 sont mesurés sur des
+ensembles de test différents, ils ne sont donc pas directement
+comparables. Le F1 ne mesure pas une qualité intrinsèque du modèle, il
+mesure sa performance sur un échantillon particulier de 1250 lignes,
+dont une centaine seulement sont des fraudes (classe rare). Sur si
+peu d'exemples positifs, quelques erreurs de plus ou de moins font
+varier le score de plusieurs points. La stratification est une bonne
+pratique sur des classes déséquilibrées, car elle garantit la même
+proportion de fraudes dans l'entraînement et le test. Elle donne une
+estimation plus représentative, mais pas forcément meilleure. Pour
+trancher, il faudrait une validation croisée ou plusieurs graines et
+comparer moyennes et écarts. Autre limite : un seuil fixe de 0,82, tel
+qu'ici, devient arbitraire si le découpage change.
+
+=====================================================================
+4. DIFFICULTÉS RENCONTRÉES ET OBSERVATIONS
+=====================================================================
+- Erreur "No module named 'yaml'" lancée depuis pipeline.py : les
+  étapes étaient lancées avec la commande "python" qui pointait vers un
+  autre Python que celui du venv. Corrigé en utilisant sys.executable
+  dans subprocess.run, qui garantit le même Python (et les mêmes
+  paquets) que le pipeline. Cette correction rend aussi le pipeline
+  portable d'un poste à l'autre.
+- Faute de frappe : 'sys.executable' entre guillemets, qui cherchait un
+  programme de ce nom (WinError 2). Corrigé en enlevant les guillemets.
+- Contenu de fichier collé directement dans le terminal (MLproject) au
+  lieu d'être écrit dans un fichier : le YAML n'est pas du PowerShell.
+- Plusieurs exécutions échouées ou interrompues restent visibles dans
+  MLflow (croix rouge, run "en cours") : elles n'affectent pas les
+  résultats mais sont à nettoyer pour des captures claires.
+- Beaucoup de warnings MLflow/scikit-learn (schéma d'entiers, pickle,
+  Git) : sans conséquence sur les résultats.

@@ -1,0 +1,237 @@
+[
+    {
+        "id": "5b0cbbf75663c171",
+        "type": "tab",
+        "label": "Flux 1",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "762ea0a5070be4e2",
+        "type": "inject",
+        "z": "5b0cbbf75663c171",
+        "name": "Lancer le réentraînement",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "v": "{\"dataframe_records\":[{\"montant\":8500.0,\"anciennete\":3,\"freq_24h\":9,\"nuit\":1}]}",
+                "vt": "json"
+            }
+        ],
+        "repeat": "10",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 120,
+        "y": 320,
+        "wires": [
+            [
+                "87825629c6ee138d"
+            ]
+        ]
+    },
+    {
+        "id": "87825629c6ee138d",
+        "type": "http request",
+        "z": "5b0cbbf75663c171",
+        "name": "Modèle : /invocations ",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://127.0.0.1:5000/invocations",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 360,
+        "y": 320,
+        "wires": [
+            [
+                "1e65eaa81fe77771"
+            ]
+        ]
+    },
+    {
+        "id": "85c1319dc38452a4",
+        "type": "debug",
+        "z": "5b0cbbf75663c171",
+        "name": "Transaction normale",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 840,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "1e65eaa81fe77771",
+        "type": "switch",
+        "z": "5b0cbbf75663c171",
+        "name": "Fraude prédite ? ",
+        "property": "msg.payload.predictions[0]",
+        "propertyType": "jsonata",
+        "rules": [
+            {
+                "t": "istype",
+                "v": "number",
+                "vt": "number"
+            },
+            {
+                "t": "eq",
+                "v": "",
+                "vt": "num"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 580,
+        "y": 320,
+        "wires": [
+            [
+                "3dd6802e5f559381"
+            ],
+            [
+                "85c1319dc38452a4"
+            ]
+        ]
+    },
+    {
+        "id": "86163b7a5e5e5b72",
+        "type": "catch",
+        "z": "5b0cbbf75663c171",
+        "name": "Erreur d'appel",
+        "scope": [
+            "87825629c6ee138d"
+        ],
+        "uncaught": false,
+        "x": 70,
+        "y": 500,
+        "wires": [
+            [
+                "b76a827cbd963e02"
+            ]
+        ]
+    },
+    {
+        "id": "3dd6802e5f559381",
+        "type": "change",
+        "z": "5b0cbbf75663c171",
+        "name": "Message d'alerte ",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "'Transaction suspecte : 8500 MAD la nuit' ",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 830,
+        "y": 240,
+        "wires": [
+            [
+                "7721a4022e9cf8a0"
+            ]
+        ]
+    },
+    {
+        "id": "7721a4022e9cf8a0",
+        "type": "debug",
+        "z": "5b0cbbf75663c171",
+        "name": "Alerte fraude",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": " 'Transaction suspecte : 8500 MAD la nuit'",
+        "statusType": "jsonata",
+        "x": 1050,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "b76a827cbd963e02",
+        "type": "change",
+        "z": "5b0cbbf75663c171",
+        "name": "Horodater l'incident",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": " $now() & ' ALERTE service du modele indisponible : ' & error.message",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 290,
+        "y": 500,
+        "wires": [
+            [
+                "dd78018980a169f3",
+                "33a27a518571ab1a"
+            ]
+        ]
+    },
+    {
+        "id": "dd78018980a169f3",
+        "type": "debug",
+        "z": "5b0cbbf75663c171",
+        "name": "Alerte service",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 580,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "33a27a518571ab1a",
+        "type": "file",
+        "z": "5b0cbbf75663c171",
+        "name": "reports/alertes.log",
+        "filename": "e tp-mlops/reports/alertes.log",
+        "filenameType": "str",
+        "appendNewline": true,
+        "createDir": true,
+        "overwriteFile": "false",
+        "encoding": "none",
+        "x": 590,
+        "y": 580,
+        "wires": [
+            []
+        ]
+    }
+]

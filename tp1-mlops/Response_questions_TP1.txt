@@ -1,0 +1,97 @@
+COMPTE RENDU - TP 1 : Découvrir la boîte à outils MLOps
+Étudiante : AYA EL KOBBI
+Environnement : Windows, PowerShell, Python 3.14, MLflow 3.16.1, DVC, Git 2.55
+
+=====================================================================
+RÉSUMÉ DE CE QUI A ÉTÉ RÉALISÉ
+=====================================================================
+- Jeu de données généré : 5000 transactions, 568 fraudes.
+- Serveur MLflow lancé (SQLite + dossier d'artefacts) sur 127.0.0.1:5000.
+- Cinq entraînements RandomForest journalisés et comparés :
+    rf-100-4  : F1 = 0.6634
+    rf-200-8  : F1 = 0.8549
+    rf-300-12 : F1 = 0.8636
+    rf-500-16 : F1 = 0.8669  (meilleur)
+    rf-600-24 : F1 = 0.8636
+- Modèle rf-500-16 enregistré sous "fraude-tp1" avec l'alias "production",
+  puis rechargé par son alias.
+- Données versionnées avec DVC, dépôt Git initialisé, premier commit 92bc41f.
+- Script d'automatisation run_tp1.ps1 (version Windows de run_tp1.sh).
+
+=====================================================================
+RÉPONSES AUX QUESTIONS
+=====================================================================
+
+1. Paramètre et métrique dans MLflow
+-------------------------------------
+Un paramètre est une valeur d'entrée fixée avant l'entraînement, qui
+décrit la configuration de l'exécution. Exemple : n_estimators = 500 ou
+max_depth = 16. Une métrique est une valeur mesurée, produite par
+l'exécution, qui sert à évaluer ou comparer les résultats. Exemple :
+f1_test = 0.8669. Les paramètres expliquent "comment" le modèle a été
+entraîné, les métriques disent "ce que ça a donné".
+
+2. Deux exécutions de F1 proche mais de durées très différentes
+----------------------------------------------------------------
+Je promeus l'exécution la plus rapide. À performance équivalente, elle
+coûte moins en calcul, en temps d'entraînement et en latence
+d'inférence, et elle est plus simple à réentraîner et à déployer.
+Dans mon TP, rf-300-12 et rf-600-24 ont le même F1 (0.8636) alors que
+le second utilise deux fois plus d'arbres : il n'apporte aucun gain.
+Le gain d'ailleurs "s'écrase" après 300 arbres. Un écart de F1 de
+quelques millièmes peut aussi relever du hasard et ne justifie pas un
+coût nettement plus élevé.
+
+3. Intérêt de l'alias "production" plutôt que le numéro de version
+-------------------------------------------------------------------
+Le service d'inférence charge "models:/fraude-tp1@production" sans
+connaître le numéro de version ni le chemin du fichier. Quand un
+meilleur modèle est validé, il suffit de déplacer l'alias vers la
+nouvelle version dans le registre : le service charge alors le nouveau
+modèle sans modifier ni redéployer le code. Cela permet aussi un retour
+arrière immédiat (on repointe l'alias vers l'ancienne version).
+
+4. Contenu du fichier .dvc et pourquoi Git ne suit pas le CSV
+--------------------------------------------------------------
+Le fichier data/transactions.csv.dvc est un petit pointeur texte
+contenant : l'empreinte md5 du fichier (cf9f6f86c141e7df32c61715c493483f),
+sa taille (85902 octets), l'algorithme de hachage (md5) et son chemin
+(transactions.csv). Il fait 102 octets (97 dans le PDF : la différence
+vient des fins de ligne Windows CRLF, qui ajoutent aussi 5000 octets au
+CSV, d'où 85902 au lieu de 80901).
+Git ne doit pas suivre le CSV lui-même car Git est conçu pour du code
+texte de petite taille : chaque version d'un gros fichier de données
+s'ajouterait à l'historique et alourdirait le dépôt, sans diff lisible.
+Avec DVC, Git versionne seulement le pointeur, et les données restent
+stockées à part, retrouvables grâce à l'empreinte.
+
+5. Deux informations à journaliser pour une reproductibilité réelle
+--------------------------------------------------------------------
+a) La version exacte de l'environnement : version de Python et des
+   bibliothèques (pip freeze / requirements). Ce point est important
+   car j'ai observé de petits écarts de résultats (rf-600-24 : 0.8636
+   contre 0.8631 attendu) avec des versions récentes de scikit-learn
+   et Python.
+b) La version exacte du code et des données : le commit Git et
+   l'empreinte DVC du jeu de données. MLflow n'a d'ailleurs pas pu
+   enregistrer le SHA Git de mes premiers runs, car Git n'était pas
+   encore installé sur mon poste (warning "Failed to import Git").
+   La graine aléatoire (random_state=42) est déjà fixée dans le code
+   et peut aussi être journalisée comme paramètre.
+
+=====================================================================
+DIFFICULTÉS RENCONTRÉES ET OBSERVATIONS
+=====================================================================
+- Erreur de schéma au chargement du modèle : "Can not safely convert
+  int64 to float64". MLflow 3.x vérifie strictement les types d'entrée
+  (montant attendu en double). Corrigé en passant 8500.0 au lieu de 8500.
+  C'est une bonne pratique MLOps : le modèle refuse des entrées qui ne
+  correspondent pas à son contrat.
+- Python 3.14 : erreur WinError 10022 au démarrage d'un worker du serveur
+  MLflow, sans conséquence (un autre worker a démarré).
+- Git absent du PATH après installation : résolu en ajoutant
+  C:\Program Files\Git\cmd au PATH du terminal.
+- Runs en double dans MLflow : la série d'entraînements a été lancée
+  plusieurs fois. Cela n'affecte pas les conclusions.
+- Le script d'automatisation est en PowerShell (run_tp1.ps1) car le TP
+  a été réalisé sous Windows, à la place de run_tp1.sh.

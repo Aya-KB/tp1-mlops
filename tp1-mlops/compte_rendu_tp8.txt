@@ -1,0 +1,182 @@
+ TP 8 — Appliquer des techniques XAI
+ Réponses aux questions du compte rendu
+
+ Question 1 — Comment expliquer la prédiction obtenue pour Mme Benali ? Quels contrefactuels peut-on proposer ?
+
+La prédiction du modèle Random Forest pour Mme Benali est de 51,85 % de probabilité de fraude.
+
+L'explication locale SHAP montre les contributions suivantes :
+
+| Variable | Contribution SHAP |
+|---|---:|
+| nuit | +0,2557 |
+| montant | +0,1307 |
+| anciennete | +0,0420 |
+| freq_24h | -0,0253 |
+
+La transaction nocturne et le montant augmentent principalement le risque estimé de fraude. La fréquence des transactions diminue légèrement cette estimation.
+
+Les contrefactuels permettent d'étudier les changements qui pourraient modifier la prédiction :
+
+- Situation réelle : 51,8 %.
+- Même paiement effectué de jour : 5 %.
+- Montant inférieur ou égal à 1 360 MAD : 49,7 %.
+- Ancienneté supérieure ou égale à 35 mois : 49,9 %.
+
+Le changement le plus important est le passage d'un paiement nocturne à un paiement effectué de jour. Il réduit fortement la probabilité estimée par le modèle.
+
+ Question 2 — Comparer MDI, permutation importance et SHAP. Les classements sont-ils identiques ?
+
+Les trois méthodes permettent de mesurer l'importance des variables, mais elles utilisent des approches différentes.
+
+- MDI mesure l'importance des variables à partir des réductions d'impureté dans les arbres.
+- Permutation Importance mesure la diminution des performances lorsqu'une variable est mélangée.
+- SHAP mesure la contribution moyenne des variables aux prédictions du modèle.
+
+Résultats obtenus :
+
+| Variable | MDI | Permutation | SHAP global |
+|---|---:|---:|---:|
+| montant | 0,491 | 0,572 | 0,1087 |
+| freq_24h | 0,197 | 0,246 | 0,0474 |
+| anciennete | 0,190 | 0,235 | 0,0479 |
+| nuit | 0,122 | 0,184 | 0,0553 |
+
+Le montant est la variable la plus importante selon les trois méthodes.
+
+Cependant, les classements ne sont pas totalement identiques. SHAP place la variable nuit en deuxième position, alors que MDI et permutation importance placent freq_24h en deuxième position.
+
+Ces différences s'expliquent par les principes de calcul propres à chaque méthode.
+
+ Question 3 — Les explications LIME sont-elles stables lorsque le nombre de voisins change ?
+
+LIME a été testé avec 500 puis 2 000 voisins, en utilisant cinq graines aléatoires.
+
+Les résultats montrent que le montant reste généralement la variable ayant la contribution positive la plus importante. La variable nuit arrive ensuite.
+
+Les contributions des variables anciennete et freq_24h sont plus faibles.
+
+Les explications restent donc relativement cohérentes malgré les changements du nombre de voisins et des graines aléatoires.
+
+Cependant, les valeurs exactes des contributions varient. Cela montre que LIME possède une certaine sensibilité à l'échantillonnage local.
+
+Question 4 — Qu'est-ce que la fuite de données ? Pourquoi est-elle dangereuse ?
+
+La fuite de données, ou Data Leakage, se produit lorsqu'une variable contient indirectement une information qui ne devrait pas être disponible au moment de la prédiction.
+
+Dans ce TP, la variable statut_enquete représente une information obtenue après l'enquête. Elle ne doit donc pas être utilisée pour prédire une fraude avant l'enquête.
+
+Cette variable peut artificiellement améliorer les performances du modèle.
+
+Dans notre expérience, le modèle avec fuite de données obtient un F1-score d'environ 0,9323. La variable statut_enquete possède une importance très élevée.
+
+Ce résultat est trompeur, car le modèle utilise une information qui n'est pas disponible dans une situation réelle.
+
+Pour éviter ce problème, il faut supprimer les variables qui contiennent des informations futures ou qui sont directement liées au résultat à prédire.
+
+ Question 5 — Comparer les modèles interprétables avec la forêt aléatoire.
+
+Les résultats obtenus sont les suivants :
+
+| Modèle | F1-score |
+|---|---:|
+| Régression logistique avec montant brut | 0,7407 |
+| Régression logistique avec log(montant) | 0,8593 |
+| Arbre de décision profondeur 6 | 0,7510 |
+| Arbre de décision sans limite de profondeur | 0,7556 |
+| Forêt aléatoire | 0,8306 |
+| EBM | 0,8538 |
+
+La régression logistique avec transformation logarithmique du montant obtient le meilleur F1-score parmi ces modèles.
+
+La forêt aléatoire présente également de bonnes performances, mais son fonctionnement est plus difficile à expliquer directement.
+
+L'arbre de décision est facile à comprendre grâce à ses règles, mais ses performances sont moins élevées.
+
+L'EBM constitue un compromis intéressant entre performance et interprétabilité.
+
+Ainsi, le choix du modèle dépend du besoin : obtenir de bonnes performances ou faciliter l'explication des décisions.
+
+Question 6 — Analyser l'équité du modèle entre les groupes A et B.
+
+Les résultats obtenus avec Fairlearn sont :
+
+| Métrique | Groupe A | Groupe B |
+|---|---:|---:|
+| Taux d'alerte | 6,96 % | 13,03 % |
+| Fausses alertes | 0,68 % | 1,60 % |
+| Rappel | 78,46 % | 75,36 % |
+| Taux réel de fraude | 8,07 % | 15,51 % |
+
+Les écarts entre les groupes sont :
+
+- Taux d'alerte : 6,08 points.
+- Fausses alertes : 0,92 point.
+- Rappel : 3,1 points.
+
+Le groupe B possède un taux d'alerte plus élevé, mais son taux réel de fraude est également supérieur.
+
+Les rappels des deux groupes restent relativement proches. Cela signifie que le modèle détecte une proportion similaire des fraudes dans les deux groupes.
+
+Cependant, les différences de taux d'alerte doivent être surveillées afin d'éviter des décisions injustes.
+
+ Question 7 — Comparer les outils d'explicabilité utilisés dans le TP.
+
+Les outils utilisés présentent des avantages et des limites différents.
+
+| Outil | Utilisation | Avantage principal |
+|---|---|---|
+| Scikit-learn | Permutation Importance, PDP, ICE | Méthodes simples à intégrer |
+| SHAP | Explications locales et globales | Contributions détaillées des variables |
+| LIME | Explications locales | Compréhension d'une prédiction individuelle |
+| Fairlearn | Analyse de l'équité | Comparaison des performances entre groupes |
+| H2O AutoML | Modélisation et importance des variables | Automatisation de l'entraînement |
+
+SHAP permet d'expliquer les prédictions individuelles et le comportement global du modèle. LIME permet de comprendre localement une prédiction. Fairlearn aide à détecter les différences de traitement entre groupes.
+
+Dans notre expérience H2O, le modèle GBM a été utilisé pour obtenir les importances des variables et les contributions de Mme Benali. Le modèle XGBoost n'était pas disponible dans l'exécution réalisée.
+
+L'outil Orange Explain doit également être évalué à partir du workflow et des captures d'écran réalisés pendant le TP.
+
+ Question 8 — Quel est le rôle de Prefect dans le contrôle de l'explicabilité ?
+
+Prefect permet d'organiser et d'automatiser les étapes d'un pipeline de Machine Learning.
+
+Dans ce TP, il sert à contrôler les variables utilisées par le modèle avant d'autoriser son utilisation.
+
+Une liste de variables autorisées est définie :
+
+- montant
+- anciennete
+- freq_24h
+- nuit
+
+Si le modèle contient une variable interdite, comme statut_enquete, le contrôle doit échouer.
+
+Ce mécanisme permet de détecter automatiquement une fuite de données et d'empêcher le déploiement d'un modèle non conforme.
+
+Il est important de vérifier deux exécutions : une avec le modèle normal, qui doit réussir, et une avec le modèle contenant la fuite, qui doit être refusée.
+
+ Question 9 — Comment garantir la reproductibilité des résultats pendant les six prochains mois ?
+
+Pour garantir la reproductibilité des expériences, plusieurs bonnes pratiques doivent être appliquées :
+
+1. Utiliser Git pour versionner le code source et suivre les modifications.
+2. Utiliser DVC pour versionner les données et les modèles.
+3. Fixer les graines aléatoires avec random_state afin de reproduire les mêmes expériences.
+4. Conserver les versions des bibliothèques Python dans un fichier requirements.txt.
+5. Utiliser MLflow pour enregistrer les paramètres, les métriques, les modèles et les graphiques.
+6. Conserver les fichiers de configuration et les scripts d'entraînement.
+7. Documenter les expériences et les résultats dans une Model Card.
+
+Ces pratiques permettent de retrouver les mêmes conditions expérimentales, de comparer les versions des modèles et de faciliter leur maintenance.
+
+ Conclusion générale
+
+Ce TP a permis d'étudier plusieurs techniques d'explicabilité des modèles de Machine Learning : MDI, Permutation Importance, PDP, ICE, SHAP, LIME et les contrefactuels.
+
+Il a également permis d'étudier les risques liés à la fuite de données, les modèles interprétables, les contraintes de monotonie et l'équité entre groupes.
+
+Enfin, l'utilisation de MLflow, DVC et Prefect montre l'importance de la traçabilité, de la reproductibilité et du contrôle des modèles dans un environnement MLOps.
+
+L'explicabilité est essentielle pour comprendre les décisions des modèles, détecter les erreurs et renforcer la confiance dans les systèmes d'intelligence artificielle.

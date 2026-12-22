@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component-metadata content-type="text/plain" xmlns="http://www.knime.org/core/node/workflow/metadata/v1.0">
+    <last-modified>2026-09-17T17:44:22.786Z</last-modified>
+    <description/>
+    <component-type>Manipulator</component-type>
+    <icon>iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABDElEQVR4nK1TWxGDMBBEAg4aCTz/KyEOGglxQBwUB+CgdVAJtdTdzl6HAZKvMsPchdvbe2yoqn8/DZ6+75eu6+btd5zDOI5NNhGAhMQHLTgcfD8Mwx12xXsjhsS5qjWCs3wHksiKdgZRog97te97AmeVZWt1sdBH4kRrnR4I2DoB+yCrtW17UeXZMCTfE6wCRaskgqikQJ+jAPumf+iCC9Mu2I0HaBKB2yawUG6JT81eUy75jcXUqT9dos0rKbm4RkpEG08SExOIIdkpkUmKpN8+NFJQB1EFjmrsO0LCi0lblUxSxooEUiXpInEEb76diwTq4quCLtWqfySd3oXcPnCR1s0uXPGHypGU4h8Mbnmh0NLy8QAAAABJRU5ErkJggg==</icon>
+    <in-ports>
+        <port name=""/>
+        <port name=""/>
+    </in-ports>
+    <out-ports>
+        <port name=""/>
+    </out-ports>
+</component-metadata>

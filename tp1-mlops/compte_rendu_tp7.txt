@@ -1,0 +1,66 @@
+                   Réponses aux questions du compte rendu TP-7.
+
+1. Quelle différence de rôle entre un orchestrateur (Prefect), un outil d'automatisation low-code (Node-RED) et une chaîne d'intégration continue ?
+- Prefect : c'est un orchestrateur qui organise et contrôle l'exécution des différentes étapes d'un pipeline ML, comme la préparation des données, l'entraînement et l'évaluation du modèle. Il gère également les erreurs, les réessais et les journaux.
+- Node-RED : c'est un outil low-code qui permet de créer des automatisations à l'aide de blocs graphiques. Il peut connecter plusieurs applications, envoyer des notifications et déclencher un pipeline.
+- CI (Intégration continue) : elle permet de tester automatiquement le code après chaque modification afin de détecter les erreurs avant son intégration dans le projet.
+En résumé, Prefect gère les workflows, Node-RED automatise les interactions entre les services et la CI vérifie la qualité du code.
+2. Le workflow échoue à 6 h du matin un lundi. Comment l'équipe l'apprend-elle, et que doit-elle trouver ? Comment Node-RED pourrait-il aider ?
+L'équipe peut recevoir une notification automatique par e-mail ou Slack lorsqu'un workflow échoue.
+
+Elle doit trouver :
+- La tâche qui a provoqué l'échec.
+- Le message d'erreur.
+- Les journaux d'exécution.
+- La date et l'heure de l'incident.
+- La version du code et des données utilisées.
+Node-RED peut recevoir l'information de Prefect et envoyer automatiquement une notification à l'équipe pour l'informer de l'échec.
+3. Pourquoi avoir mis deux réessais sur la tâche de pipeline, mais aucun sur la tâche de validation ?
+Les deux réessais permettent de récupérer les erreurs temporaires, comme une panne réseau ou une indisponibilité momentanée d'un service.
+
+En revanche, la validation vérifie si les résultats du modèle respectent les critères demandés. Si les métriques sont insuffisantes, recommencer exactement la même validation ne changera pas le résultat.
+
+Il est donc préférable d'arrêter le workflow et de signaler le problème.
+4. Le bouton du flux 1 permet à n'importe qui de relancer le réentraînement. Quels risques voyez-vous, et quelles protections ajouteriez-vous ?
+Les principaux risques sont :
+- Le lancement accidentel de plusieurs entraînements.
+- La consommation excessive des ressources informatiques.
+- L'utilisation de données incorrectes.
+- Le déclenchement par une personne non autorisée.
+Pour éviter ces risques, il faut :
+- Ajouter une authentification.
+- Limiter les personnes autorisées à utiliser le bouton.
+- Demander une confirmation avant le lancement.
+- Limiter le nombre d'exécutions simultanées.
+- Enregistrer l'identité de la personne qui déclenche le workflow.
+5. Expliquez l'incident de la règle « otherwise » (étape 8). Quelle leçon en tirer pour toute surveillance automatique ?
+La règle « otherwise » représente le cas par défaut lorsqu'aucune des conditions précédentes n'est satisfaite.
+
+L'incident peut venir d'une mauvaise configuration de cette branche, qui peut empêcher la détection d'une situation anormale ou laisser le workflow continuer sans envoyer d'alerte.
+
+La leçon est qu'il faut tester toutes les branches conditionnelles, y compris « otherwise », et prévoir une notification pour les situations inattendues.
+
+Une surveillance automatique doit également être surveillée pour vérifier qu'elle fonctionne correctement.
+6. Quels avantages et quels risques voyez-vous à configurer un flux dans une interface graphique plutôt que dans un fichier versionné ? L'export JSON règle-t-il tous les problèmes ?
+L'interface graphique présente plusieurs avantages :
+- Elle est facile à utiliser.
+- Elle permet de visualiser les étapes du workflow.
+- Elle facilite la création et la modification des automatisations.
+Cependant, elle présente aussi des risques :
+- Les modifications peuvent être difficiles à suivre.
+- Plusieurs personnes peuvent modifier le même flux.
+- Une mauvaise manipulation peut supprimer une configuration.
+- Il peut être difficile de reproduire exactement le même environnement.
+L'export JSON permet de sauvegarder le workflow dans Git, de suivre les modifications et de restaurer une ancienne version.
+
+Mais il ne règle pas tous les problèmes : les mots de passe, les identifiants, les variables d'environnement et les dépendances peuvent ne pas être inclus dans l'export.
+7. Quel événement, autre qu'une date ou un clic, pourrait déclencher le réentraînement ? Comment le détecteriez-vous ?
+Un événement possible est la dégradation des performances du modèle en production.
+
+Par exemple, si le F1-score devient inférieur à un seuil défini, le système peut déclencher un nouveau réentraînement.
+
+Pour détecter cet événement, on peut mettre en place un système de surveillance qui calcule régulièrement les métriques du modèle.
+
+Lorsque le seuil est dépassé, Node-RED reçoit une notification et déclenche le workflow Prefect.
+
+Le nouveau modèle doit ensuite être évalué et validé avant son utilisation en production.

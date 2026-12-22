@@ -1,0 +1,175 @@
+COMPTE RENDU - TP 4 : Versionner donnees et experimentations avec DVC
+NOM ET PRENOM: AYA EL KOBBI 
+=====================================================================
+Cours : Deploiement d'applications intelligentes - MLOps
+Depot : tp1-mlops (branche master, remote DVC : C:\dvcstore)
+
+
+RESUME DES RESULTATS OBTENUS
+----------------------------
+- Fichier de test data/gros.csv : 32,8 Mo (2 000 001 lignes)
+- Taille du dossier .git apres commit du gros fichier : 15,0 Mo
+- Taille du dossier .git apres git reset --hard + suppression : 15,0 Mo (inchangee)
+- Pointeur data/transactions.csv.dvc : 102 octets (v1 : md5 cf9f6f86c141e7df32c61715c493483f, taille 85902 octets)
+- Retour arriere : montant de la 1re ligne = 493.42 (v1), puis 641.45 (v2 / master)
+  (493.42 x 1,3 = 641.45 : code et donnees restent coherents)
+- Pipeline dvc.yaml en 3 etapes : preparer -> entrainer -> evaluer
+- Cache : 2e dvc repro = tout "skipping" ; max_depth 12 -> 6 : seuls entrainer et evaluer rejoues
+- Metriques : max_depth=12 -> f1 0.8636 ; max_depth=6 -> f1 0.8306 (precision 0.9035, recall 0.7687)
+- Experimentations (dvc exp) :
+    max_depth=8                       -> f1 0.8594
+    max_depth=16                      -> f1 0.8626
+    n_estimators=600, max_depth=20    -> f1 0.8593
+  Aucun commit Git cree par les experimentations.
+- Clone + dvc pull : md5 de data/transactions.csv identique des deux cotes
+  (21E203794A21E494F757CE4D886C6265)
+- dvc status -c : "Cache and remote 'local' are in sync."
+
+
+---------------------------------------------------------------------
+QUESTION 1
+Pourquoi la taille du depot .git ne redescend-elle pas apres suppression
+du gros fichier ?
+---------------------------------------------------------------------
+
+Git stocke l'historique sous forme d'objets (blobs, arbres, commits) dans
+le dossier .git/objects. Quand on execute "git add" puis "git commit", le
+contenu du fichier est compresse et copie dans cette base d'objets.
+
+La commande "git reset --hard HEAD~1" deplace seulement la branche vers le
+commit precedent et supprime le fichier du repertoire de travail. Elle ne
+supprime pas les objets : le commit annule reste accessible via le reflog
+(git reflog) et ses objets restent dans .git tant que "git gc" ne les a pas
+elimines (apres expiration du reflog).
+
+Constat dans notre test : le fichier de 32,8 Mo a donne un .git de 15,0 Mo
+(le contenu est compresse), et la taille est restee a 15,0 Mo apres le reset
+et la suppression du fichier.
+
+Consequence : si ce commit avait ete pousse ou fusionne, le fichier
+resterait definitivement dans l'historique et chaque collegue qui clone le
+depot le telechargerait. C'est pourquoi Git seul ne convient pas aux
+donnees volumineuses : il faut les sortir de Git avec DVC.
+
+
+---------------------------------------------------------------------
+QUESTION 2
+Que contient le fichier .dvc, et ou se trouvent reellement les donnees ?
+---------------------------------------------------------------------
+
+Le fichier data/transactions.csv.dvc est un petit pointeur texte (102
+octets) versionne par Git. Il contient :
+  - md5 : l'empreinte du contenu du fichier (v1 : cf9f6f86c141e7df32c61715c493483f)
+  - size : la taille du fichier (85902 octets)
+  - hash : l'algorithme utilise (md5)
+  - path : le nom du fichier suivi (transactions.csv)
+
+Les donnees reelles ne sont pas dans Git :
+  - le fichier CSV est dans le repertoire de travail, ignore par Git
+    (data/.gitignore contient /transactions.csv) ;
+  - une copie est stockee dans le cache local de DVC (.dvc/cache), indexee
+    par son empreinte md5 ;
+  - une copie est envoyee par "dvc push" sur le stockage distant
+    (remote "local" : C:\dvcstore).
+
+Git versionne donc le pointeur (leger) et DVC gere le contenu (lourd).
+Changer de version du pointeur (git checkout) puis lancer dvc checkout
+permet de retrouver les donnees correspondantes.
+
+
+---------------------------------------------------------------------
+QUESTION 3
+Un collegue lance git checkout v1 mais oublie dvc checkout.
+Que risque-t-il concretement ?
+---------------------------------------------------------------------
+
+git checkout v1 restaure le code et le fichier pointeur .dvc de la version
+1, mais ne touche pas au contenu reel du CSV. Le collegue se retrouve donc
+avec :
+  - le pointeur et le code de la v1,
+  - mais les donnees de la version courante (v2) dans data/transactions.csv.
+
+Le code et les donnees sont alors incoherents. Le risque concret est
+d'entrainer ou d'evaluer un modele sur de mauvaises donnees sans le savoir :
+les metriques obtenues ne correspondent plus a la version annoncee, les
+resultats ne sont pas reproductibles et des conclusions peuvent etre
+fausses. Dans notre cas, la premiere ligne affiche 641.45 (v2) au lieu de
+493.42 (v1). Les deux commandes vont toujours par paire : Git restaure le
+code et le pointeur, DVC restaure le contenu ("dvc status" signale d'ailleurs
+la difference).
+
+
+---------------------------------------------------------------------
+QUESTION 4
+Vous modifiez uniquement max_depth. Pourquoi l'etape de preparation
+n'est-elle pas rejouee ?
+---------------------------------------------------------------------
+
+DVC calcule, pour chaque etape de dvc.yaml, les empreintes de ses
+dependances (deps), de ses parametres (params) et de ses commandes, et les
+compare a celles enregistrees dans dvc.lock.
+
+L'etape "preparer" depend de :
+  - src/preparer.py,
+  - data/transactions.csv,
+  - les parametres preparation.test_size et preparation.random_state.
+
+Le parametre entrainement.max_depth n'est declare que dans l'etape
+"entrainer". Aucune des dependances de "preparer" n'a change : son empreinte
+est identique a celle de dvc.lock, DVC affiche donc
+"Stage 'preparer' didn't change, skipping".
+
+En revanche, "entrainer" voit un parametre modifie et est rejoue ; son
+resultat models/model.pkl change, ce qui invalide "evaluer" (qui depend de
+model.pkl) : cette etape est donc rejouee aussi. Resultat observe : f1 passe
+de 0.8636 (max_depth=12) a 0.8306 (max_depth=6).
+
+Remarque : les sorties deja calculees sont aussi gardees dans le cache. Quand
+on relance une configuration deja executee (par exemple pour les
+experimentations), DVC affiche "is cached - skipping run, checking out
+outputs" et restaure le resultat instantanement.
+
+
+---------------------------------------------------------------------
+QUESTION 5
+DVC et MLflow se recouvrent-ils ? Precisez ce que chacun apporte et
+pourquoi on utilise les deux.
+---------------------------------------------------------------------
+
+Les deux outils se recouvrent partiellement (ils suivent tous deux des
+parametres et des metriques) mais ils repondent a des besoins differents.
+
+Ce qu'apporte DVC :
+  - versioning des donnees et des artefacts lourds (pointeurs .dvc, cache,
+    stockage distant), lie aux commits Git ;
+  - pipeline reproductible (dvc.yaml, dvc.lock) : ne rejoue que les etapes
+    dont les dependances ou parametres ont change ;
+  - retour arriere complet code + donnees (git checkout + dvc checkout) ;
+  - comparaison d'experimentations (dvc exp) sans polluer l'historique Git.
+
+Ce qu'apporte MLflow :
+  - suivi des runs (parametres, metriques, artefacts) dans une base
+    (mlflow.db) avec une interface web pour les comparer ;
+  - enregistrement des modeles et registre de modeles (versions, stades de
+    mise en production) ;
+  - packaging et deploiement (MLproject, formats de modeles).
+
+Pourquoi utiliser les deux : ils sont complementaires. DVC garantit que l'on
+peut rejouer exactement le meme pipeline avec les memes donnees (reproduc-
+tibilite et tracabilite des donnees). MLflow garde l'historique detaille des
+essais, facilite leur comparaison visuelle et prepare la mise en production
+des modeles. Dans ce TP, les experimentations dvc exp ne sont pas
+enregistrees dans MLflow, car entrainer.py n'appelle pas MLflow : les deux
+outils ne se synchronisent pas automatiquement et doivent etre relies par le
+code si on veut un suivi unifie.
+
+
+---------------------------------------------------------------------
+CONCLUSION
+---------------------------------------------------------------------
+Git seul ne convient pas aux gros fichiers car il conserve tout l'historique
+; DVC sort les donnees de Git en ne versionnant qu'un pointeur, permet de
+restaurer code et donnees ensemble, de ne rejouer que les etapes impactees
+par un changement et de comparer des experimentations proprement. Associe a
+MLflow pour le suivi et le registre des modeles, il offre une chaine MLOps
+reproductible.

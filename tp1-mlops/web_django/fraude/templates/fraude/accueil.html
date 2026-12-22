@@ -1,0 +1,84 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Détection de fraude</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            padding: 40px 15px;
+        }
+        .container {
+            max-width: 500px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px #0001;
+        }
+        h1 { text-align: center; color: #1e293b; }
+        label { display: block; margin-top: 15px; }
+        input {
+            width: 100%;
+            padding: 10px;
+            margin-top: 6px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 20px;
+            background: #2563eb;
+            color: white;
+            border: 0;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .resultat { margin-top: 20px; padding: 15px; background: #eff6ff; }
+        .erreur { color: red; margin-top: 15px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Détection de fraude</h1>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        <label>Montant :</label>
+        <input type="number" step="0.01" name="montant" required>
+
+        <label>Ancienneté :</label>
+        <input type="number" name="anciennete" min="0" required>
+
+        <label>Fréquence sur 24h :</label>
+        <input type="number" name="freq_24h" min="0" required>
+
+        <label>
+            <input type="checkbox" name="nuit" style="width:auto;">
+            Transaction de nuit
+        </label>
+
+        <button type="submit">Analyser la transaction</button>
+    </form>
+
+    {% if resultat %}
+    <div class="resultat">
+        <h3>Résultat de l'analyse</h3>
+        <p>Fraude : {{ resultat.fraude|yesno:"Oui,Non" }}</p>
+        <p>Probabilité : {{ resultat.probabilite }}</p>
+        <p>Version : {{ resultat.version }}</p>
+        <p>Hôte : {{ resultat.hote }}</p>
+    </div>
+    {% endif %}
+
+    {% if erreur %}
+    <p class="erreur">{{ erreur }}</p>
+    {% endif %}
+</div>
+</body>
+</html>

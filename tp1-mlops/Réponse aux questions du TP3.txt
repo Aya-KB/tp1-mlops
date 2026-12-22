@@ -1,0 +1,25 @@
+Compte rendu du TP 3
+
+1. Trois éléments du dossier model
+
+MLmodel : ce fichier de description indique les formats sous lesquels le modèle peut être chargé (python_function, sklearn) et sa signature, c'est-à-dire le nom et le type de chaque colonne d'entrée. Grâce à lui, on peut servir le modèle sans avoir à deviner son format.
+conda.yaml, python_env.yaml et requirements.txt : ils recensent la version de Python et celles des bibliothèques utilisées, ce qui permet de recréer l'environnement d'exécution à l'identique.
+L'exemple d'entrée (input_example) : il s'agit d'une ligne de données réelle, utile pour tester le modèle et pour montrer comment l'utiliser.
+
+2. Version et alias
+
+Une version est un numéro fixe, attribué à chaque enregistrement du modèle (v1, v2, v3). Elle désigne un modèle précis et ne change jamais. Un alias est une étiquette mobile (production, staging) qui pointe vers une version et que l'on peut déplacer.
+
+Le service d'inférence s'appuie sur l'alias, car promouvoir un modèle ou revenir en arrière revient alors à déplacer l'étiquette dans le registre, sans toucher au code ni redéployer le service.
+
+3. Expliquer une décision prise il y a six mois
+
+MLflow conserve de quoi reconstituer la décision : les paramètres (par exemple n_estimators, max_depth), les métriques (F1, précision, rappel, AUC), les tags (auteur, commit Git, version du jeu de données) et les artefacts (matrice de confusion, importance des variables). Il garde aussi le modèle packagé avec son environnement, ainsi que la description associée à la version dans le registre. On sait ainsi quel code, quelles données et quels réglages ont produit ce modèle, et pour quelle raison il a été retenu.
+
+4. Pourquoi journaliser le commit Git et la version des données
+
+Un modèle dépend du code et des données qui l'ont produit. En enregistrant le commit et la version du jeu de données sous forme de tags, on peut rejouer l'exécution exacte : revenir à ce commit, récupérer les bonnes données et relancer l'entraînement. Sans ces repères, deux exécutions avec les mêmes paramètres peuvent donner des résultats différents, sans qu'on puisse en expliquer la cause.
+
+5. Intérêt de la signature pour l'équipe API (TP 10)
+
+La signature joue le rôle d'un contrat : elle précise les noms, les types et le caractère obligatoire de chaque entrée. L'équipe API sait donc quel format de requête accepter. Elle peut valider les données dès l'entrée et renvoyer des erreurs claires, comme on l'a vu à l'étape 7 avec les colonnes manquantes. Sans signature, le modèle échouerait plus tard, avec un message difficile à comprendre.

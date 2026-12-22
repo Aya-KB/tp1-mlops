@@ -1,0 +1,43 @@
+# Environnements Python
+.venv/
+venv/
+orange-env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Secrets et certificats
+.env
+.env.*
+!.env.example
+certs/
+*.pem
+*.key
+
+# MLflow / DVC (artefacts locaux)
+mlruns/
+mlartifacts/
+mlflow.db
+.dvc/cache/
+.dvc/tmp/
+
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+
+# Flutter
+.dart_tool/
+build/
+
+# Django
+db.sqlite3
+staticfiles/
+
+# Archives et fichiers temporaires
+*.zip
+*.tar
+*.log
+
+.claude/

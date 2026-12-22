@@ -1,0 +1,33 @@
+.venv/
+mlflow.db
+mlartifacts/
+mlruns/
+__pycache__/
+# Fichiers sensibles
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Django
+db.sqlite3
+staticfiles/
+
+# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+
+# Fichiers temporaires
+*.log
+*.pyc
+*.tar
+fraude-api/Dockerfile.mauvais
+fraude-api/models/model-backup.pkl
+fraude-api/models/model-correct.pkl
